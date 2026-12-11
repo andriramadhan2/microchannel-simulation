@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laminar Flow in a Microchannel | Andri Ramadhan</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#1c2430;font:18px/1.4 "Times New Roman",Times,serif}main{max-width:1240px;margin:auto;padding:18px 22px 30px}h1{font-size:32px;line-height:1.15;margin:0 0 5px}h2{font-size:21px;margin:0 0 6px}p{margin:0 0 10px}.eyebrow{font: bold 12px Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#2d6f84;margin-bottom:7px}.sub{color:#52616c}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{border:1px solid #9fb3bb;background:#fff;padding:12px;min-width:0}canvas{width:100%;display:block}.ctl{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center;background:#eef5f6;border:1px solid #9fb3bb;padding:12px 16px;margin:14px 0}.ctl label{display:block;font-weight:bold}.ctl output{float:right;font-size:23px;color:#17427a}input[type=range]{width:100%;height:27px;accent-color:#2d6f84}.ticks{display:flex;justify-content:space-between;font-size:14px;color:#52616c}.buttons{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;padding:8px 18px;border:1px solid #2d6f84;background:#fff;color:#1c2430;cursor:pointer}button.go{background:#2d6f84;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #d1a34b;outline-offset:3px}.metrics{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid #9fb3bb;margin:14px 0}.metric{padding:12px 16px}.metric+.metric{border-left:1px solid #9fb3bb}.metric span{display:block;font-size:15px;color:#52616c}.metric strong{font-size:29px;line-height:1.2;display:block;font-variant-numeric:tabular-nums}.a{color:#b3261e}.b{color:#17427a}.ok{color:#17643d;font-weight:bold}.bad{color:#b3261e;font-weight:bold}.legend{font-size:16px;margin:4px 0 0}.small{font-size:15px;color:#52616c}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:18px;margin:6px 0 10px}td,th{border:1px solid #9fb3bb;padding:7px 10px;text-align:left}th{background:#eef5f6;font-weight:bold}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}.details{margin-top:14px}details{border:1px solid #9fb3bb;padding:10px 14px;margin-top:10px}summary{font-weight:bold;cursor:pointer;color:#17427a}details p{margin:8px 0}.formula{font-size:18px;background:#f3f7f8;padding:8px 12px;overflow-wrap:anywhere}textarea{font:inherit;width:100%;min-height:98px;padding:8px;border:1px solid #9fb3bb;resize:vertical}footer{margin-top:15px;border-top:1px solid #9fb3bb;padding-top:8px;font-size:14px;color:#52616c}@media(max-width:760px){.row,.ctl,.metrics{grid-template-columns:1fr}.metric+.metric{border-left:0;border-top:1px solid #9fb3bb}main{padding:12px}h1{font-size:26px}.metric strong{font-size:26px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Numerical Analysis · Interactive Demonstration</div>
+<h1>Laminar flow in a microchannel: which particle wins?</h1>
+<p class="sub">Andri Ramadhan · Rectangular microchannel · Finite Difference Method</p>
+<p><span class="a"><b>Red:</b> no-slip wall.</span> <span class="b"><b>Blue:</b> Navier slip wall.</span> Predict which particle will reach the outlet first, then press Start. Move the slip length slider to explore the effect on the flow rate.</p>
+<div class="row">
+<section class="panel"><h2>Particle race</h2><canvas id="race" width="600" height="340" aria-label="Two microchannels comparing particle motion with no-slip and slip walls"></canvas><p class="legend" id="raceStatus" aria-live="polite">Ready to race.</p><p class="small">Side view at the mid-width plane. Circled tracers race at z = 10 µm; other tracers show the velocity distribution. Channel height is exaggerated; playback is 8× physical time.</p></section>
+<section class="panel"><h2>Velocity profile</h2><canvas id="plot" width="600" height="340" aria-label="Velocity profile across channel height for no-slip and Navier slip"></canvas><p class="legend"><span class="a">━ No-slip</span> &nbsp; <span class="b">┄ Navier slip</span></p><p class="small">Computed axial velocity at y = W/2. The wall velocity is zero only in the no-slip case.</p></section>
+</div>
+<div class="ctl"><div><label for="b">Slip length b <output id="bo" for="b">1.0 µm</output></label><input id="b" type="range" min="0" max="5" step="0.1" value="1"><div class="ticks"><span>0 µm</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5 µm</span></div></div><div><div class="buttons"><button class="go" id="go">Start</button><button id="re">Reset</button><button id="ref">Set b = 1 µm</button></div><p class="small" id="solverStatus" style="margin:7px 0 0" aria-live="polite">Computing...</p></div></div>
+<div class="metrics" aria-live="polite"><div class="metric"><span>No-slip flow rate Q₀ (m³/s)</span><strong id="q0" class="a">—</strong></div><div class="metric"><span>Slip flow rate Q (m³/s)</span><strong id="qb" class="b">—</strong></div><div class="metric"><span>Flow rate increase</span><strong id="inc">—</strong></div></div>
+<div class="tablewrap"><table><thead><tr><th>Boundary condition</th><th>Mean velocity (mm/s)</th><th>Peak velocity (mm/s)</th><th>Race tracer speed (mm/s)</th><th>Arrival time (s)</th></tr></thead><tbody><tr class="a"><td>No-slip (b = 0)</td><td id="mean0" class="num"></td><td id="peak0" class="num"></td><td id="speed0" class="num"></td><td id="arrival0" class="num"></td></tr><tr class="b"><td id="slipLabel">Navier slip</td><td id="mean1" class="num"></td><td id="peak1" class="num"></td><td id="speed1" class="num"></td><td id="arrival1" class="num"></td></tr></tbody></table></div>
+<section class="row details"><div class="panel"><h2>Numbers to match</h2><p class="small">Reference check at b = 0 and 1 µm (independent of slider position).</p><div class="tablewrap"><table><thead><tr><th>Quantity</th><th>Target</th><th>Computed</th></tr></thead><tbody><tr><td>Q₀ (m³/s)</td><td>1.1388e−11</td><td id="val0" class="num"></td></tr><tr><td>Increase at 1 µm</td><td>6.53%</td><td id="val1" class="num"></td></tr></tbody></table></div><p id="validation" aria-live="polite"></p></div><div class="panel"><h2>Physical model</h2><p>W = 200 µm · H = 100 µm · L = 10 mm<br>μ = 0.001002 Pa·s · ΔP = 10 Pa<br>G = ΔP/L = 1000 Pa/m</p><p>Grid: 61 × 31 nodes · spacing: 3.333 µm<br>Steady, incompressible, fully developed flow.</p><p class="small">All four walls use the selected boundary condition. The pressure drop is unchanged during the race.</p></div></section>
+<details><summary>Numerical method and equations</summary><p class="formula">∂²u/∂y² + ∂²u/∂z² = −G/μ; &nbsp; G = ΔP/L.<br>No-slip: u<sub>wall</sub> = 0. &nbsp; Navier slip: u<sub>wall</sub> = b ∂u/∂n<sub>in</sub>.</p><p>Central second-order FDM is used for the interior. With equal grid spacing h, u<sub>i,j</sub> = (u<sub>i−1,j</sub> + u<sub>i+1,j</sub> + u<sub>i,j−1</sub> + u<sub>i,j+1</sub> + Gh²/μ)/4.</p><p>The inward wall derivative is approximated by (−3u<sub>w</sub> + 4u<sub>1</sub> − u<sub>2</sub>)/(2h). Solving the Robin condition gives u<sub>w</sub> = b(4u<sub>1</sub> − u<sub>2</sub>)/(2h + 3b). At a corner, average the two adjacent Robin equations, following the reference MATLAB model.</p><p>Successive over-relaxation (SOR) iterates the discrete equations to convergence. Flow rate Q = ∬u dy dz is evaluated by the composite trapezoidal rule; the increase is 100(Q − Q₀)/Q₀. Tracers move at their local computed velocity: x(t) = u(y,z)t. This is a steady velocity solution, not a transient CFD calculation.</p><p id="residual" class="small"></p></details>
+<details open><summary>What AI got wrong — and how it was found</summary><p class="small">Review and personalize the following record before submitting.</p><textarea id="audit" aria-label="AI error and correction record">The first interactive AI mock-up used a linear flow-rate formula based on the given target (6.53% per micrometre), rather than solving the momentum equation. It matched the reference point by construction, which is not numerical validation. I identified this by inspecting the formula in the prototype. The corrected version solves the 2D finite-difference equations with Navier slip on the walls, integrates the velocity field, and compares the computed results with the two reference targets.</textarea><p class="small" id="auditEvidence"></p></details>
+<footer>23_Andri.html · Offline HTML / CSS / JavaScript · No external libraries. Reference model: Microchannel_FDM_Slip_Extension.m.</footer>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const W=200e-6,H=100e-6,L=10e-3,mu=.001002,dp=10,G=dp/L,ny=61,nz=31,dy=W/(ny-1),dz=H/(nz-1),N=ny*nz;
+const RED='#b3261e',BLUE='#17427a',INK='#1c2430',PLAYBACK=8;
+const idx=(i,j)=>i+j*ny;
+const source=G/mu*dy*dy, ratio=(dy/dz)**2;
+function solve(b){
+  const u=new Float64Array(N), omega=1.84, tol=2e-14, cap=12000;
+  const cy=b/(2*dy),cz=b/(2*dz);let iter=0,maxChange=Infinity;
+  for(;iter<cap && maxChange>tol;iter++){
+    maxChange=0;
+    for(let j=0;j<nz;j++)for(let i=0;i<ny;i++){
+      const k=idx(i,j),wy=i===0||i===ny-1,wz=j===0||j===nz-1;let next;
+      if(!wy&&!wz){next=(u[k-1]+u[k+1]+ratio*(u[k-ny]+u[k+ny])+source)/(2+2*ratio);next=u[k]+omega*(next-u[k]);}
+      else {let den=1,num=0,m=Number(wy)+Number(wz);
+        if(wy){const s=i===0?1:-1,c=cy/m;den+=3*c;num+=c*(4*u[k+s]-u[k+2*s]);}
+        if(wz){const s=j===0?ny:-ny,c=cz/m;den+=3*c;num+=c*(4*u[k+s]-u[k+2*s]);}
+        next=num/den;
+      }
+      maxChange=Math.max(maxChange,Math.abs(next-u[k]));u[k]=next;
+    }
+  }
+  let q=0,peak=0,res=0;
+  for(let j=0;j<nz;j++)for(let i=0;i<ny;i++){
+    const k=idx(i,j),wy=i===0||i===ny-1,wz=j===0||j===nz-1;
+    q+=u[k]*(wy?.5:1)*(wz?.5:1);peak=Math.max(peak,u[k]);
+    let r;if(!wy&&!wz)r=(2+2*ratio)*u[k]-u[k-1]-u[k+1]-ratio*(u[k-ny]+u[k+ny])-source;
+    else{r=u[k];const m=Number(wy)+Number(wz);if(wy){const s=i===0?1:-1;r-=cy/m*(-3*u[k]+4*u[k+s]-u[k+2*s]);}if(wz){const s=j===0?ny:-ny;r-=cz/m*(-3*u[k]+4*u[k+s]-u[k+2*s]);}}
+    res=Math.max(res,Math.abs(r));
+  }
+  return {u,q:q*dy*dz,peak,iter,maxChange,res,converged:maxChange<=tol};
+}
+const baseline=solve(0),reference=solve(1e-6);
+const gain=s=>100*(s.q-baseline.q)/baseline.q;
+const mid=(ny-1)/2,raceJ=3; // z = 10 micrometres
+const vel=(s,j)=>s.u[idx(mid,j)];
+const arrival=s=>L/vel(s,raceJ);
+const exp=x=>x.toExponential(4);
+let current=reference,b=1,t=0,run=false,frame=0,last=0;
+function checkReference(){
+ $('val0').textContent=exp(baseline.q);$('val1').textContent=gain(reference).toFixed(2)+'%';
+ const pass=exp(baseline.q)==='1.1388e-11'&&gain(reference).toFixed(2)==='6.53'&&baseline.converged&&reference.converged;
+ $('validation').textContent=pass?'PASS — both targets match at the displayed precision.':'CHECK — reference mismatch or non-convergence.';$('validation').className=pass?'ok':'bad';
+ const at5=solve(5e-6);$('auditEvidence').textContent='Independent check at b = 5 µm: the old linear approximation predicts 32.65%; the FDM solver computes '+gain(at5).toFixed(4)+'%. The final results come from the solver, not that approximation.';
+}
+function update(){
+ b=Number($('b').value);current=b===0?baseline:b===1?reference:solve(b*1e-6);
+ $('bo').textContent=b.toFixed(1)+' µm';$('q0').textContent=exp(baseline.q);$('qb').textContent=exp(current.q);$('inc').textContent=(gain(current)>0?'+':'')+gain(current).toFixed(2)+'%';
+ $('slipLabel').textContent='Navier slip (b = '+b.toFixed(1)+' µm)';
+ [baseline,current].forEach((s,k)=>{$('mean'+k).textContent=(s.q/(W*H)*1000).toFixed(4);$('peak'+k).textContent=(s.peak*1000).toFixed(4);$('speed'+k).textContent=(vel(s,raceJ)*1000).toFixed(4);$('arrival'+k).textContent=arrival(s).toFixed(2);});
+ $('solverStatus').textContent=current.converged?'FDM converged · '+current.iter+' sweeps · 1,891 nodes':'Warning: solver did not converge';
+ $('residual').textContent='Maximum scaled discrete-equation residual: '+current.res.toExponential(3)+' m/s. Maximum update: '+current.maxChange.toExponential(3)+' m/s. Iteration stopping tolerance: 2e−14 m/s.';
+ drawPlot();drawRace();
+}
+function line(c,x1,y1,x2,y2,color,width=1){c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();}
+function text(c,s,x,y,color=INK,font='16px Times New Roman',align='left'){c.font=font;c.fillStyle=color;c.textAlign=align;c.fillText(s,x,y);c.textAlign='left';}
+function drawPlot(){
+ const c=$('plot').getContext('2d'),left=82,right=573,top=22,bot=282,umax=Math.max(baseline.peak,current.peak)*1000*1.15;
+ c.fillStyle='#fff';c.fillRect(0,0,600,340);
+ const fx=u=>left+(right-left)*u*1000/umax,fy=z=>bot-(bot-top)*z/H;
+ for(let n=0;n<=5;n++){const z=n*H/5,y=fy(z);line(c,left,y,right,y,'#e1e9ed');text(c,(z*1e6).toFixed(0),left-12,y+5,INK,'15px Times New Roman','right');}
+ for(let n=0;n<=5;n++){const v=n*umax/5,x=left+(right-left)*n/5;line(c,x,top,x,bot,'#e1e9ed');text(c,v.toFixed(2),x,bot+21,INK,'15px Times New Roman','center');}
+ c.strokeStyle='#8496a0';c.strokeRect(left,top,right-left,bot-top);
+ [baseline,current].forEach((s,k)=>{c.strokeStyle=k?BLUE:RED;c.lineWidth=3.1;c.setLineDash(k?[8,5]:[]);c.beginPath();for(let j=0;j<nz;j++){const x=fx(vel(s,j)),y=fy(j*dz);j?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();c.setLineDash([]);});
+ const y=fy(raceJ*dz);c.setLineDash([3,4]);line(c,left,y,right,y,'#778a91');c.setLineDash([]);text(c,'Race tracer at 10 µm',right-7,y-7,'#52616c','14px Times New Roman','right');
+ text(c,'Axial velocity u (mm/s)',(left+right)/2,326,INK,'18px Times New Roman','center');c.save();c.translate(19,(top+bot)/2);c.rotate(-Math.PI/2);text(c,'Height z (µm)',0,0,INK,'18px Times New Roman','center');c.restore();
+}
+function drawRace(){
+ const c=$('race').getContext('2d'),x0=47,x1=554,len=x1-x0,hh=83;
+ c.fillStyle='#fff';c.fillRect(0,0,600,340);text(c,'Physical time: '+t.toFixed(2)+' s',590,19,INK,'bold 18px Times New Roman','right');
+ [baseline,current].forEach((s,k)=>{
+   const color=k?BLUE:RED,y0=54+k*145;
+   text(c,k?'Navier slip · b = '+b.toFixed(1)+' µm':'No-slip · b = 0 µm',x0,y0-9,color,'bold 18px Times New Roman');
+   c.fillStyle=k?'#e7f0fa':'#faece9';c.fillRect(x0,y0,len,hh);
+   for(let m=0;m<=5;m++){let x=x0+len*m/5;line(c,x,y0,x,y0+hh,'#c7d6dd');text(c,String(m*2),x,y0+hh+17,'#52616c','13px Times New Roman','center');}
+   line(c,x0,y0,x1,y0,'#667781',3);line(c,x0,y0+hh,x1,y0+hh,'#667781',3);line(c,x1,y0-3,x1,y0+hh+3,INK,2);
+   for(let j of [0,3,6,10,15,20,24,27,30]){
+     const y=y0+hh*(1-j/(nz-1)),v=vel(s,j),x=x0+len*Math.min(1,Math.max(0,v*t/L));
+     c.fillStyle=color;c.globalAlpha=j===raceJ?1:.52;c.beginPath();c.arc(x,y,j===raceJ?5:3.4,0,Math.PI*2);c.fill();c.globalAlpha=1;
+     if(j===raceJ){c.strokeStyle=color;c.lineWidth=1.7;c.beginPath();c.arc(x,y,8.5,0,Math.PI*2);c.stroke();}
+   }
+   const done=t>=arrival(s);text(c,done?'Finished!':'Tracer: '+(Math.min(L,vel(s,raceJ)*t)*1000).toFixed(2)+' mm',x0,y0+hh+38,color,'bold 16px Times New Roman');
+   text(c,'Outlet',x1,y0-9,INK,'13px Times New Roman','right');
+ });
+ text(c,'Distance along channel (mm)',300,332,INK,'16px Times New Roman','center');
+ const a=arrival(baseline),d=arrival(current);let msg='Ready: both marked particles start at x = 0.';
+ if(t>0){if(b===0&&t>=a)msg='Tie! Both tracers reach the outlet together.';else if(t>=d&&b>0)msg='Blue wins! Slip tracer arrives '+(a-d).toFixed(2)+' s earlier.';else msg='Race in progress — watch the circled particles.';}
+ $('raceStatus').textContent=msg;
+}
+function stop(label='Start'){run=false;cancelAnimationFrame(frame);$('go').textContent=label;}
+function restart(){stop();t=0;drawRace();}
+function loop(now){if(!run)return;const end=Math.max(arrival(baseline),arrival(current));t=Math.min(end,t+Math.min(.05,(now-last)/1000)*PLAYBACK);last=now;drawRace();if(t>=end){stop('Start again');return;}frame=requestAnimationFrame(loop);}
+$('go').onclick=()=>{if(run){stop('Continue');return;}if(t>=Math.max(arrival(baseline),arrival(current)))t=0;run=true;last=performance.now();$('go').textContent='Pause';frame=requestAnimationFrame(loop);};
+$('re').onclick=()=>{stop();t=0;$('b').value=1;update();};
+$('ref').onclick=()=>{stop();t=0;$('b').value=1;update();};
+$('b').addEventListener('input',()=>{stop();t=0;update();});
+checkReference();update();
+</script></body></html>
